@@ -1,0 +1,119 @@
+# =============================================================================
+# AI-Driven Cyber Threat Intelligence Platform — Docker Compose
+#
+#   Local development (no AWS account required):
+#       cp .env.example .env      # optional — safe defaults built in
+#       docker compose up --build
+#
+#   With Zeek telemetry container (optional profile):
+#       docker compose --profile telemetry up --build
+#
+# SAFETY DEFAULTS: DRY_RUN_MODE=true, AUTO_RESPONSE_ENABLED=false, AWS_ENABLED=false
+# =============================================================================
+name: cti-platform
+
+services:
+  # ------------------------------------------------------------------ postgres
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cti}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cti_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-cti_platform}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-cti} -d ${POSTGRES_DB:-cti_platform}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  # ------------------------------------------------------------------- backend
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DEBUG: ${DEBUG:-true}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      LOG_FORMAT: ${LOG_FORMAT:-text}
+      # In-compose DB URL always points at the postgres service.
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-cti}:${POSTGRES_PASSWORD:-cti_dev_password}@postgres:5432/${POSTGRES_DB:-cti_platform}
+      AUTO_CREATE_TABLES: ${AUTO_CREATE_TABLES:-true}
+      AUTO_SEED: ${AUTO_SEED:-true}
+      # Auth (CHANGE THESE via .env for anything non-local)
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me}
+      BOOTSTRAP_ADMIN_USERNAME: ${BOOTSTRAP_ADMIN_USERNAME:-admin}
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
+      BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-AdminDev!2026}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000,http://localhost:8080}
+      # Safety switches
+      DRY_RUN_MODE: ${DRY_RUN_MODE:-true}
+      AUTO_RESPONSE_ENABLED: ${AUTO_RESPONSE_ENABLED:-false}
+      # AWS (kept empty/disabled by default — no credentials required locally)
+      AWS_ENABLED: ${AWS_ENABLED:-false}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      CTI_API_KEY: ${CTI_API_KEY:-}
+    volumes:
+      - ./backend:/app
+      - ./ml/models:/app/models
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=4)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+  # ------------------------------------------------------------------ frontend
+  frontend:
+    build:
+      context: ./frontend
+      target: dev
+    restart: unless-stopped
+    environment:
+      # Vite proxies /api and /ws to the backend service (browser never
+      # talks to the backend host directly).
+      BACKEND_URL: http://backend:8000
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  # ---------------------------------------------------------------------- zeek
+  # Optional telemetry source (pcap inbox mode). Enable with:
+  #   docker compose --profile telemetry up --build
+  # Drop .pcap files into ./data/pcaps/ — parsed logs land in ./data/zeek-logs/.
+  zeek:
+    profiles: ["telemetry"]
+    image: ${ZEEK_IMAGE:-zeek/zeek:latest}
+    restart: unless-stopped
+    entrypoint: ["/bin/sh", "/zeek/entrypoint.sh"]
+    volumes:
+      - ./zeek:/zeek:ro
+      - ./data/pcaps:/data/inbox
+      - ./data/zeek-logs:/data/logs
+
+volumes:
+  postgres_data:
