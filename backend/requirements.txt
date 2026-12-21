@@ -1,0 +1,19 @@
+# ---- Web framework ----
+fastapi>=0.115,<1.0
+uvicorn[standard]>=0.32,<1.0
+pydantic>=2.9,<3.0
+pydantic-settings>=2.6,<3.0
+
+# ---- Persistence ----
+SQLAlchemy>=2.0.36,<2.1
+alembic>=1.14,<2.0
+psycopg2-binary>=2.9.10,<3.0
+
+# ---- Security ----
+argon2-cffi>=24.1,<26.0
+
+# ---- HTTP client (CTI providers, internal calls) ----
+httpx>=0.28,<1.0
+
+# NOTE (Phase 3+): scikit-learn, xgboost, shap, pandas, numpy, joblib are
+# added when the ML pipeline lands, and boto3 when the AWS integration lands.

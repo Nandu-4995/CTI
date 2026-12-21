@@ -1,0 +1,51 @@
+# ---- Secrets / environment ----
+.env
+.env.*
+!.env.example
+
+# ---- Python ----
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# ---- Databases (local dev artifacts) ----
+*.db
+*.sqlite3
+
+# ---- Node / Frontend ----
+node_modules/
+dist/
+.vite/
+npm-debug.log*
+
+# ---- ML artifacts & datasets (large binaries stay out of git) ----
+ml/models/*.pkl
+ml/models/*.joblib
+ml/models/*.onnx
+ml/models/*.json
+!ml/models/.gitkeep
+ml/datasets/*.csv
+ml/datasets/*.csv.gz
+ml/datasets/*.parquet
+!ml/datasets/.gitkeep
+*.bin
+
+# ---- Runtime data ----
+data/pcaps/*.pcap
+data/pcaps/*.pcapng
+data/pcaps/processed/
+data/zeek-logs/*
+!data/zeek-logs/.gitkeep
+backend/dev.db
+
+# ---- Editors / OS ----
+.idea/
+.vscode/
+.DS_Store

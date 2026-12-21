@@ -1,0 +1,7 @@
+line-length = 100
+target-version = "py311"
+
+[lint]
+# E7,F = pycodestyle errors + pyflakes (unused imports/vars)
+select = ["E", "F", "W"]
+ignore = ["E501"]
